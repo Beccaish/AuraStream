@@ -21,6 +21,7 @@ const CHANNEL_DESCRIPTIONS: Record<string, string> = {
   'Google for Developers': 'Quick, Draw! and creative AI demonstrations from Google.',
   CodeAI: 'Code.org interactive series explaining machine learning, vision, and neural nets.',
   '123 Easy Paper Crafts DIY': 'Simple origami animals and paper builds anyone can fold.',
+  'KIDS crafts': 'Jumping paper frogs, boats, and flapping origami toys for kids.',
   'Origami 4ik': '3D paper flowers and creative folded craft projects.',
   'Art of Fold': 'Playful folded paper puppets and geometric craft tutorials.',
   'Cute Easy Drawings': 'Beginner-friendly step-by-step cute animal drawings.',
