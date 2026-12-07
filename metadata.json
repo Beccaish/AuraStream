@@ -1,0 +1,6 @@
+{
+  "name": "WonderStream Kids",
+  "description": "Curated, ad-safe video streaming platform for kids featuring Dr. Binocs, STEM education, ocean discovery, growing plants, sustainability, meditation, and exercise.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
