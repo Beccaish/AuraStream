@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Clock, RotateCcw, ShieldCheck, Users, X } from 'lucide-react';
-import { AgeBand } from '../data/videos';
+import { Clock, RotateCcw, ShieldCheck, X } from 'lucide-react';
 
 interface ParentControlsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  ageFilter: AgeBand;
-  onChangeAgeFilter: (band: AgeBand) => void;
   timerRemainingSec: number | null;
   onSetTimerMinutes: (minutes: number | null) => void;
   allChannels: string[];
@@ -18,8 +15,6 @@ interface ParentControlsModalProps {
 export function ParentControlsModal({
   isOpen,
   onClose,
-  ageFilter,
-  onChangeAgeFilter,
   timerRemainingSec,
   onSetTimerMinutes,
   allChannels,
@@ -46,13 +41,6 @@ export function ParentControlsModal({
     { label: '30 min', minutes: 30 },
     { label: '45 min', minutes: 45 },
     { label: '60 min', minutes: 60 },
-  ];
-
-  const ageOptions: Array<{ id: AgeBand; label: string }> = [
-    { id: 'all', label: 'All Ages (4–12)' },
-    { id: '4-6', label: 'Ages 4–6' },
-    { id: '7-9', label: 'Ages 7–9' },
-    { id: '10+', label: 'Ages 10+' },
   ];
 
   return (
@@ -112,33 +100,6 @@ export function ParentControlsModal({
                     className={`py-2 px-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                       isSelected
                         ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316] font-semibold'
-                        : 'bg-[#191D2C] border-white/[0.08] text-[#CBD2E0] hover:border-white/20'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Age Group Filter */}
-          <div className="pt-5 border-t border-white/[0.07]">
-            <div className="flex items-center gap-2 mb-2.5">
-              <Users className="w-4 h-4 text-[#C4B5FD]" aria-hidden="true" />
-              <h3 className="text-sm font-semibold text-white">Default Age Filter</h3>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {ageOptions.map((opt) => {
-                const isSelected = ageFilter === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChangeAgeFilter(opt.id)}
-                    className={`py-2 px-3 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                      isSelected
-                        ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316] font-semibold'
                         : 'bg-[#191D2C] border-white/[0.08] text-[#CBD2E0] hover:border-white/20'
                     }`}
                   >

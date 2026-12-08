@@ -8,9 +8,13 @@ interface VideoShelfProps {
   videos: VideoItem[];
   savedIds: string[];
   auraLikedIds: string[];
+  offlineSavedIds: string[];
+  downloadingProgress: Record<string, number>;
   onPlayVideo: (video: VideoItem) => void;
   onToggleSave: (videoId: string) => void;
   onToggleAura: (videoId: string) => void;
+  onDownloadOffline: (video: VideoItem) => void;
+  onRemoveOffline: (videoId: string) => void;
   onSelectCategory: (categoryId: CategoryMeta['id']) => void;
 }
 
@@ -19,9 +23,13 @@ export function VideoShelf({
   videos,
   savedIds,
   auraLikedIds,
+  offlineSavedIds,
+  downloadingProgress,
   onPlayVideo,
   onToggleSave,
   onToggleAura,
+  onDownloadOffline,
+  onRemoveOffline,
   onSelectCategory,
 }: VideoShelfProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -96,9 +104,13 @@ export function VideoShelf({
               video={video}
               isSaved={savedIds.includes(video.id)}
               isAuraLiked={auraLikedIds.includes(video.id)}
+              isOfflineSaved={offlineSavedIds.includes(video.id)}
+              downloadProgress={downloadingProgress[video.id]}
               onPlay={onPlayVideo}
               onToggleSave={onToggleSave}
               onToggleAura={onToggleAura}
+              onDownloadOffline={onDownloadOffline}
+              onRemoveOffline={onRemoveOffline}
             />
           </div>
         ))}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Play } from 'lucide-react';
 import { getThumbnailUrl } from '../data/videos';
 
@@ -6,6 +6,7 @@ interface VideoThumbnailProps {
   youtubeId: string;
   title: string;
   accentHex?: string;
+  customThumbnailUrl?: string;
   className?: string;
 }
 
@@ -13,11 +14,18 @@ export function VideoThumbnail({
   youtubeId,
   title,
   accentHex = '#F5D56B',
+  customThumbnailUrl,
   className = '',
 }: VideoThumbnailProps) {
   const [hasError, setHasError] = useState(false);
 
-  if (hasError) {
+  const srcUrl = customThumbnailUrl || getThumbnailUrl(youtubeId);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [srcUrl]);
+
+  if (hasError || !srcUrl) {
     return (
       <div
         className={`w-full h-full flex flex-col items-center justify-center p-4 text-center ${className}`}
@@ -40,7 +48,7 @@ export function VideoThumbnail({
 
   return (
     <img
-      src={getThumbnailUrl(youtubeId)}
+      src={srcUrl}
       alt={title}
       referrerPolicy="no-referrer"
       loading="lazy"

@@ -60,6 +60,7 @@ export function PickedForYouSpotlight({
                 youtubeId={lead.youtubeId}
                 title={lead.title}
                 accentHex={leadCategory.accentHex}
+                customThumbnailUrl={lead.customThumbnailUrl}
                 className="group-hover:scale-[1.03] transition-transform duration-200"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
@@ -129,9 +130,9 @@ export function PickedForYouSpotlight({
                 <span>{isLeadSaved ? 'Saved' : 'Save'}</span>
               </button>
 
-              <span className="ml-auto inline-flex items-center gap-1 text-xs text-[#8D95A5]">
+              <span className="ml-auto inline-flex items-center gap-1 text-xs text-[#8D95A5] tabular-nums">
                 <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                Ages {lead.ageRange}
+                {lead.duration}
               </span>
             </div>
           </div>
@@ -151,12 +152,13 @@ export function PickedForYouSpotlight({
                 <button
                   type="button"
                   onClick={() => onPlayVideo(vid)}
-                  className="relative w-32 sm:w-36 aspect-video rounded-xl overflow-hidden bg-[#0B0D14] shrink-0 cursor-pointer"
+                  className="relative w-28 sm:w-36 aspect-video rounded-xl overflow-hidden bg-[#0B0D14] shrink-0 cursor-pointer"
                 >
                   <VideoThumbnail
                     youtubeId={vid.youtubeId}
                     title={vid.title}
                     accentHex={cat.accentHex}
+                    customThumbnailUrl={vid.customThumbnailUrl}
                     className="group-hover:scale-[1.04] transition-transform duration-200"
                   />
                   <div className="absolute inset-0 bg-black/25 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
@@ -178,7 +180,7 @@ export function PickedForYouSpotlight({
                     </h4>
                   </button>
                   <p className="mt-1 text-xs text-[#8D95A5] tabular-nums">
-                    {vid.duration} · Ages {vid.ageRange}
+                    {vid.duration}
                   </p>
                 </div>
 
@@ -187,7 +189,7 @@ export function PickedForYouSpotlight({
                     type="button"
                     onClick={() => onToggleAura(vid.id)}
                     aria-label={isAuraLiked ? 'Remove Aura Points' : 'Give 10 Aura Points'}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
+                    className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                       isAuraLiked
                         ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316]'
                         : 'bg-[#1A1E2D] border-white/10 text-white/75 hover:text-[#5EEAD4]'
@@ -199,7 +201,7 @@ export function PickedForYouSpotlight({
                     type="button"
                     onClick={() => onToggleSave(vid.id)}
                     aria-label={isSaved ? 'Remove from My List' : 'Save to My List'}
-                    className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
+                    className={`w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
                       isSaved
                         ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316]'
                         : 'bg-[#1A1E2D] border-white/10 text-white/75 hover:text-white'

@@ -1,30 +1,43 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Anchor,
+  ArrowDownCircle,
   ArrowLeft,
   Atom,
   Blocks,
   Bookmark,
   BookOpen,
+  Bone,
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Cpu,
+  Dna,
+  Film,
   GraduationCap,
+  HandHeart,
+  HardDrive,
   Heart,
+  HeartHandshake,
+  Landmark,
   Leaf,
   Moon,
+  Music,
   Palette,
+  PawPrint,
   Pencil,
   Rocket,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Sprout,
+  Trees,
   Waves,
   X,
 } from 'lucide-react';
 import {
-  AgeBand,
   CATEGORIES,
   CategoryId,
   getCategoryMeta,
@@ -41,10 +54,20 @@ import {
   MoodId,
 } from './components/MoodAndTasteHub';
 import { Navbar } from './components/Navbar';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { OfflineVaultPanel } from './components/OfflineVaultPanel';
 import { ParentControlsModal } from './components/ParentControlsModal';
 import { PickedForYouSpotlight } from './components/PickedForYouSpotlight';
+import { PWAInstallButton } from './components/PWAInstallButton';
 import { VideoCard } from './components/VideoCard';
 import { VideoShelf } from './components/VideoShelf';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
+import {
+  downloadVideoToOffline,
+  getOfflineManifest,
+  removeOfflineVideo,
+  saveLocalDeviceVideo,
+} from './utils/offlineStorage';
 
 const STORAGE_SAVED_KEY = 'aurastream_saved_ids_v1';
 const STORAGE_HISTORY_KEY = 'aurastream_history_ids_v1';
@@ -60,8 +83,21 @@ const CATEGORY_ICONS: Record<CategoryId, typeof Atom> = {
   minecraft: Blocks,
   'ai-labs': Cpu,
   'under-the-ocean': Waves,
+  'whats-down-deep': ArrowDownCircle,
+  animals: PawPrint,
+  nature: Trees,
   'growing-plants': Sprout,
   sustainability: Leaf,
+  'cyber-safety': ShieldAlert,
+  music: Music,
+  titanic: Anchor,
+  history: Landmark,
+  geography: Compass,
+  biology: Dna,
+  dinosaurs: Bone,
+  'chores-helping': HandHeart,
+  kindness: HeartHandshake,
+  'short-movies': Film,
   meditation: Moon,
   exercise: Activity,
   'story-time': BookOpen,
@@ -71,7 +107,6 @@ export default function App() {
   const [activeNav, setActiveNav] = useState<'home' | 'channels' | 'sections' | 'saved'>('home');
   const [selectedCategory, setSelectedCategory] = useState<CategoryId | 'all'>('all');
   const [selectedChannel, setSelectedChannel] = useState<string | null>(null);
-  const [ageFilter, setAgeFilter] = useState<AgeBand>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
 
@@ -117,6 +152,14 @@ export default function App() {
     }
   });
   const [showAuraOnly, setShowAuraOnly] = useState(false);
+  const [showOfflineVault, setShowOfflineVault] = useState(false);
+
+  const isOnline = useOnlineStatus();
+  const [offlineSavedIds, setOfflineSavedIds] = useState<string[]>([]);
+  const [offlineSizesById, setOfflineSizesById] = useState<Record<string, number>>({});
+  const [localVideos, setLocalVideos] = useState<VideoItem[]>([]);
+  const [downloadingProgress, setDownloadingProgress] = useState<Record<string, number>>({});
+  const [offlineError, setOfflineError] = useState<string | null>(null);
 
   const [disabledChannels, setDisabledChannels] = useState<string[]>([]);
   const [timerRemainingSec, setTimerRemainingSec] = useState<number | null>(null);
@@ -125,6 +168,18 @@ export default function App() {
   const totalAuraPoints = auraLikedIds.length * 10;
 
   const browseRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    getOfflineManifest()
+      .then((manifest) => {
+        setOfflineSavedIds(manifest.downloadedIds);
+        setOfflineSizesById(manifest.sizesById);
+        setLocalVideos(manifest.localItems);
+      })
+      .catch(() => {
+        // Ignore IndexedDB unavailability in restricted private contexts
+      });
+  }, []);
 
   useEffect(() => {
     try {
@@ -172,14 +227,25 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [timerRemainingSec]);
 
+  const allVideos = useMemo(() => {
+    return [...localVideos, ...VIDEOS];
+  }, [localVideos]);
+
   const allChannels = useMemo(() => {
-    return Array.from(new Set(VIDEOS.map((v) => v.channel))).sort();
-  }, []);
+    return Array.from(new Set(allVideos.map((v) => v.channel))).sort();
+  }, [allVideos]);
+
+  const offlineReadyVideos = useMemo(() => {
+    return allVideos.filter((v) => Boolean(v.offlineVideoUrl) || offlineSavedIds.includes(v.id));
+  }, [allVideos, offlineSavedIds]);
+
+  const savedOfflineVideos = useMemo(() => {
+    return allVideos.filter((v) => offlineSavedIds.includes(v.id));
+  }, [allVideos, offlineSavedIds]);
 
   const visibleVideos = useMemo(() => {
-    return VIDEOS.filter((video) => {
+    return allVideos.filter((video) => {
       if (disabledChannels.includes(video.channel)) return false;
-      if (ageFilter !== 'all' && video.ageRange !== ageFilter) return false;
       if (selectedChannel && video.channel !== selectedChannel) return false;
       if (activeNav === 'saved' && !savedIds.includes(video.id)) return false;
       if (showAuraOnly && !auraLikedIds.includes(video.id)) return false;
@@ -196,7 +262,17 @@ export default function App() {
       }
       return true;
     });
-  }, [disabledChannels, ageFilter, selectedChannel, activeNav, savedIds, showAuraOnly, auraLikedIds, selectedCategory, searchQuery]);
+  }, [
+    allVideos,
+    disabledChannels,
+    selectedChannel,
+    activeNav,
+    savedIds,
+    showAuraOnly,
+    auraLikedIds,
+    selectedCategory,
+    searchQuery,
+  ]);
 
   // Taste & Mood Recommendation Engine
   const { personalizedPicks, recommendationReason, orderedCategories } = useMemo(() => {
@@ -210,15 +286,15 @@ export default function App() {
     );
 
     const historyCats = historyIds
-      .map((id) => VIDEOS.find((v) => v.id === id)?.category)
+      .map((id) => allVideos.find((v) => v.id === id)?.category)
       .filter((c): c is CategoryId => Boolean(c));
 
     const savedCats = savedIds
-      .map((id) => VIDEOS.find((v) => v.id === id)?.category)
+      .map((id) => allVideos.find((v) => v.id === id)?.category)
       .filter((c): c is CategoryId => Boolean(c));
 
     const auraCats = auraLikedIds
-      .map((id) => VIDEOS.find((v) => v.id === id)?.category)
+      .map((id) => allVideos.find((v) => v.id === id)?.category)
       .filter((c): c is CategoryId => Boolean(c));
 
     const categoryScores: Record<CategoryId, number> = {
@@ -231,8 +307,21 @@ export default function App() {
       educational: 0,
       space: 0,
       'under-the-ocean': 0,
+      'whats-down-deep': 0,
+      animals: 0,
+      nature: 0,
       'growing-plants': 0,
       sustainability: 0,
+      'cyber-safety': 0,
+      music: 0,
+      titanic: 0,
+      history: 0,
+      geography: 0,
+      biology: 0,
+      dinosaurs: 0,
+      'chores-helping': 0,
+      kindness: 0,
+      'short-movies': 0,
       meditation: 0,
       exercise: 0,
     };
@@ -253,10 +342,8 @@ export default function App() {
       categoryScores[c] += idx < 2 ? 2 : 1;
     });
 
-    const eligiblePool = VIDEOS.filter(
-      (v) =>
-        !disabledChannels.includes(v.channel) &&
-        (ageFilter === 'all' || v.ageRange === ageFilter)
+    const eligiblePool = allVideos.filter(
+      (v) => !disabledChannels.includes(v.channel)
     );
 
     const rankedVideos = [...eligiblePool].sort((a, b) => {
@@ -304,28 +391,28 @@ export default function App() {
       recommendationReason: reason,
       orderedCategories: sortedCategories,
     };
-  }, [selectedMood, selectedInterests, historyIds, savedIds, auraLikedIds, totalAuraPoints, disabledChannels, ageFilter]);
+  }, [allVideos, selectedMood, selectedInterests, historyIds, savedIds, auraLikedIds, totalAuraPoints, disabledChannels]);
 
   const featuredVideos = useMemo(() => {
     if (selectedMood !== 'all') {
       const moodCats = MOOD_OPTIONS.find((m) => m.id === selectedMood)?.categories ?? [];
-      const matching = VIDEOS.filter(
+      const matching = allVideos.filter(
         (v) => moodCats.includes(v.category) && !disabledChannels.includes(v.channel)
       );
       if (matching.length >= 3) return matching.slice(0, 6);
     }
-    const curated = VIDEOS.filter(
+    const curated = allVideos.filter(
       (v) => v.featured && !disabledChannels.includes(v.channel)
     );
-    return curated.length > 0 ? curated : VIDEOS.slice(0, 6);
-  }, [selectedMood, disabledChannels]);
+    return curated.length > 0 ? curated : allVideos.slice(0, 6);
+  }, [allVideos, selectedMood, disabledChannels]);
 
   const recentlyWatched = useMemo(() => {
     return historyIds
-      .map((id) => VIDEOS.find((v) => v.id === id))
+      .map((id) => allVideos.find((v) => v.id === id))
       .filter((v): v is VideoItem => Boolean(v && !disabledChannels.includes(v.channel)))
       .slice(0, 6);
-  }, [historyIds, disabledChannels]);
+  }, [allVideos, historyIds, disabledChannels]);
 
   const upNextVideos = useMemo(() => {
     if (!playingVideo) return [];
@@ -333,20 +420,20 @@ export default function App() {
       selectedMood === 'all'
         ? []
         : MOOD_OPTIONS.find((m) => m.id === selectedMood)?.categories ?? [];
-    const sameCategory = VIDEOS.filter(
+    const sameCategory = allVideos.filter(
       (v) =>
         v.category === playingVideo.category &&
         v.id !== playingVideo.id &&
         !disabledChannels.includes(v.channel)
     );
-    const sameMood = VIDEOS.filter(
+    const sameMood = allVideos.filter(
       (v) =>
         moodCats.includes(v.category) &&
         v.category !== playingVideo.category &&
         v.id !== playingVideo.id &&
         !disabledChannels.includes(v.channel)
     );
-    const others = VIDEOS.filter(
+    const others = allVideos.filter(
       (v) =>
         v.category !== playingVideo.category &&
         !moodCats.includes(v.category) &&
@@ -354,12 +441,66 @@ export default function App() {
         !disabledChannels.includes(v.channel)
     );
     return [...sameCategory, ...sameMood, ...others].slice(0, 8);
-  }, [playingVideo, selectedMood, disabledChannels]);
+  }, [allVideos, playingVideo, selectedMood, disabledChannels]);
 
   const handlePlayVideo = (video: VideoItem) => {
     if (isScreenBreakActive) return;
     setPlayingVideo(video);
     setHistoryIds((prev) => [video.id, ...prev.filter((id) => id !== video.id)].slice(0, 12));
+  };
+
+  const handleDownloadOffline = async (video: VideoItem) => {
+    if (downloadingProgress[video.id] !== undefined) return;
+    setOfflineError(null);
+    setDownloadingProgress((prev) => ({ ...prev, [video.id]: 1 }));
+    try {
+      const sizeBytes = await downloadVideoToOffline(video, (pct) => {
+        setDownloadingProgress((prev) => ({ ...prev, [video.id]: pct }));
+      });
+      setOfflineSavedIds((prev) => (prev.includes(video.id) ? prev : [video.id, ...prev]));
+      setOfflineSizesById((prev) => ({ ...prev, [video.id]: sizeBytes }));
+    } catch (err) {
+      setOfflineError(
+        err instanceof Error
+          ? err.message
+          : 'Could not save this video offline right now. Check your connection and try again.'
+      );
+    } finally {
+      setDownloadingProgress((prev) => {
+        const next = { ...prev };
+        delete next[video.id];
+        return next;
+      });
+    }
+  };
+
+  const handleRemoveOffline = async (videoId: string) => {
+    await removeOfflineVideo(videoId);
+    setOfflineSavedIds((prev) => prev.filter((id) => id !== videoId));
+    setOfflineSizesById((prev) => {
+      const next = { ...prev };
+      delete next[videoId];
+      return next;
+    });
+    setLocalVideos((prev) => prev.filter((v) => v.id !== videoId));
+  };
+
+  const handleImportLocalVideo = async (
+    file: File,
+    title: string,
+    category: CategoryId
+  ) => {
+    setOfflineError(null);
+    try {
+      const { item, sizeBytes } = await saveLocalDeviceVideo(file, title, category);
+      setLocalVideos((prev) => [item, ...prev]);
+      setOfflineSavedIds((prev) => [item.id, ...prev]);
+      setOfflineSizesById((prev) => ({ ...prev, [item.id]: sizeBytes }));
+    } catch (err) {
+      setOfflineError(
+        err instanceof Error ? err.message : 'Unable to save that local video file.'
+      );
+    }
   };
 
   const handlePlayMoodMix = (mood: MoodId) => {
@@ -368,7 +509,7 @@ export default function App() {
       return;
     }
     const moodCats = MOOD_OPTIONS.find((m) => m.id === mood)?.categories ?? [];
-    const pool = VIDEOS.filter(
+    const pool = allVideos.filter(
       (v) => moodCats.includes(v.category) && !disabledChannels.includes(v.channel)
     );
     if (pool.length > 0) {
@@ -379,7 +520,7 @@ export default function App() {
   };
 
   const handleSurpriseMe = () => {
-    const pool = visibleVideos.length > 0 ? visibleVideos : VIDEOS;
+    const pool = visibleVideos.length > 0 ? visibleVideos : allVideos;
     const randomIndex = Math.floor(Math.random() * pool.length);
     handlePlayVideo(pool[randomIndex]);
   };
@@ -405,6 +546,7 @@ export default function App() {
   const handleGoHome = () => {
     setActiveNav('home');
     setShowAuraOnly(false);
+    setShowOfflineVault(false);
     setSelectedCategory('all');
     setSelectedChannel(null);
     setSearchQuery('');
@@ -414,6 +556,7 @@ export default function App() {
   const handleNavigate = (target: 'home' | 'channels' | 'sections' | 'saved') => {
     setActiveNav(target);
     setShowAuraOnly(false);
+    setShowOfflineVault(false);
     if (target === 'home') {
       handleGoHome();
       return;
@@ -436,6 +579,15 @@ export default function App() {
     }
   };
 
+  const handleOpenOfflineLibrary = () => {
+    setActiveNav('home');
+    setShowAuraOnly(false);
+    setShowOfflineVault(true);
+    setSelectedCategory('all');
+    setSelectedChannel(null);
+    browseRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   const handleSetTimerMinutes = (minutes: number | null) => {
     setIsScreenBreakActive(false);
     setTimerRemainingSec(minutes !== null ? minutes * 60 : null);
@@ -448,13 +600,13 @@ export default function App() {
   };
 
   const handleResetFilters = () => {
-    setAgeFilter('all');
     setDisabledChannels([]);
     setSelectedCategory('all');
     setSelectedChannel(null);
     setSearchQuery('');
     setSelectedMood('all');
     setShowAuraOnly(false);
+    setShowOfflineVault(false);
     setTimerRemainingSec(null);
     setIsScreenBreakActive(false);
     setActiveNav('home');
@@ -465,10 +617,13 @@ export default function App() {
     searchQuery.trim() !== '' ||
     selectedChannel !== null ||
     activeNav === 'saved' ||
-    showAuraOnly;
+    showAuraOnly ||
+    showOfflineVault;
 
   const currentViewTitle =
-    showAuraOnly
+    showOfflineVault
+      ? `Offline & Local Videos (${savedOfflineVideos.length} saved)`
+      : showAuraOnly
       ? `Aura Liked Videos (${totalAuraPoints} Aura)`
       : activeNav === 'saved'
       ? 'My Saved List'
@@ -495,6 +650,11 @@ export default function App() {
         onOpenParentControls={() => setIsParentModalOpen(true)}
       />
 
+      <OfflineIndicator
+        offlineCount={savedOfflineVideos.length}
+        onOpenOfflineLibrary={handleOpenOfflineLibrary}
+      />
+
       <main className="flex-1">
         {activeNav === 'home' && !isFilteredGridMode && (
           <>
@@ -519,6 +679,7 @@ export default function App() {
               auraLikedCount={auraLikedIds.length}
               onOpenAuraLiked={() => {
                 setShowAuraOnly(true);
+                setShowOfflineVault(false);
                 setActiveNav('home');
                 setSelectedCategory('all');
                 setSelectedChannel(null);
@@ -529,7 +690,7 @@ export default function App() {
         )}
 
         {/* Search, Age Filter & Visual Topic Explorer */}
-        <div ref={browseRef} className="max-w-[1400px] mx-auto px-4 sm:px-8 pt-6 pb-4">
+        <div ref={browseRef} className="scroll-mt-16 max-w-[1400px] mx-auto px-4 sm:px-8 pt-4 sm:pt-6 pb-3 sm:pb-4">
           {(isFilteredGridMode || activeNav !== 'home') && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#151825] border border-[#C4B5FD]/25">
               <div className="flex items-center gap-3 min-w-0">
@@ -575,7 +736,7 @@ export default function App() {
           )}
 
           {/* Search & Age / Saved Filters */}
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/[0.07]">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-white/[0.07]">
             <div className="relative flex-1 max-w-md">
               <Search
                 className="w-4 h-4 text-[#5EEAD4] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -585,50 +746,32 @@ export default function App() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search Story Time, Dr. Binocs, Drawing, Minecraft, Google AI..."
+                placeholder="Search stories, science, drawing, Minecraft, AI..."
                 aria-label="Search kids videos"
-                className="w-full pl-11 pr-10 py-2.5 rounded-full bg-[#151823] border border-white/[0.1] text-sm text-white placeholder-[#7C8496] focus:outline-none focus:border-[#5EEAD4] transition-colors"
+                className="w-full min-h-[44px] pl-11 pr-10 py-2.5 rounded-full bg-[#151823] border border-white/[0.1] text-sm text-white placeholder-[#7C8496] focus:outline-none focus:border-[#5EEAD4] transition-colors"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8D95A5] hover:text-white cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[#8D95A5] hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-[#9CA3B4] mr-1">Age:</span>
-              {(['all', '4-6', '7-9', '10+'] as AgeBand[]).map((band) => {
-                const isSelected = ageFilter === band;
-                return (
-                  <button
-                    key={band}
-                    type="button"
-                    onClick={() => setAgeFilter(band)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      isSelected
-                        ? 'bg-[#5EEAD4] text-[#0B1316] font-semibold'
-                        : 'bg-[#151823] text-[#A3AAB8] hover:text-white border border-white/[0.08]'
-                    }`}
-                  >
-                    {band === 'all' ? 'All Ages' : `Ages ${band}`}
-                  </button>
-                );
-              })}
-
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0 sm:flex-wrap sm:overflow-visible">
               <button
                 type="button"
                 onClick={() => {
                   setShowAuraOnly(false);
+                  setShowOfflineVault(false);
                   setActiveNav(activeNav === 'saved' ? 'home' : 'saved');
                 }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeNav === 'saved' && !showAuraOnly
+                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeNav === 'saved' && !showAuraOnly && !showOfflineVault
                     ? 'bg-[#C4B5FD] text-[#0B1316] font-semibold'
                     : 'bg-[#151823] text-[#C4B5FD] hover:text-white border border-[#C4B5FD]/30'
                 }`}
@@ -641,26 +784,48 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setActiveNav('home');
+                  setShowOfflineVault(false);
                   setShowAuraOnly((prev) => !prev);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  showAuraOnly
+                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  showAuraOnly && !showOfflineVault
                     ? 'bg-[#5EEAD4] text-[#0B1316] font-semibold'
                     : 'bg-[#151823] text-[#5EEAD4] hover:text-white border border-[#5EEAD4]/30'
                 }`}
               >
                 <Heart
-                  className={`w-3.5 h-3.5 ${showAuraOnly ? 'fill-[#0B1316]' : 'fill-[#5EEAD4]/30'}`}
+                  className={`w-3.5 h-3.5 ${showAuraOnly && !showOfflineVault ? 'fill-[#0B1316]' : 'fill-[#5EEAD4]/30'}`}
                   aria-hidden="true"
                 />
                 <span>Aura ({totalAuraPoints})</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveNav('home');
+                  setShowAuraOnly(false);
+                  setSelectedCategory('all');
+                  setSelectedChannel(null);
+                  setShowOfflineVault((prev) => !prev);
+                }}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                  showOfflineVault
+                    ? 'bg-[#5EEAD4] text-[#0B1316] font-semibold'
+                    : 'bg-[#151823] text-[#CBD2E0] hover:text-white border border-white/15 hover:border-[#5EEAD4]/40'
+                }`}
+              >
+                <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Offline ({savedOfflineVideos.length})</span>
+              </button>
+
+              <PWAInstallButton />
             </div>
           </div>
 
-          {/* Visual Kid-Friendly "Explore by Topic" Selector Grid */}
-          <div className="pt-5 pb-2">
-            <div className="flex items-center justify-between mb-3">
+          {/* Visual Kid-Friendly "Explore by Topic" Selector (horizontal swipe on mobile, grid on md+) */}
+          <div className="pt-4 pb-1 sm:pt-5 sm:pb-2">
+            <div className="flex items-center justify-between mb-2.5 sm:mb-3">
               <h2 className="font-display text-sm font-semibold text-[#C4B5FD]">
                 Explore by Topic
               </h2>
@@ -675,21 +840,22 @@ export default function App() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 gap-2.5">
+            <div className="flex overflow-x-auto no-scrollbar gap-2 pb-1 md:pb-0 md:grid md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 md:gap-2.5 md:overflow-visible">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedCategory('all');
                   setShowAuraOnly(false);
+                  setShowOfflineVault(false);
                   if (activeNav === 'saved') setActiveNav('sections');
                 }}
-                className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                  selectedCategory === 'all' && activeNav !== 'saved' && !showAuraOnly
+                className={`shrink-0 md:shrink flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-2xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedCategory === 'all' && activeNav !== 'saved' && !showAuraOnly && !showOfflineVault
                     ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316]'
                     : 'bg-[#151823] border-white/[0.08] text-[#CBD2E0] hover:border-[#C4B5FD]/40 hover:text-white'
                 }`}
               >
-                <span>All ({VIDEOS.length})</span>
+                <span>All ({allVideos.length})</span>
               </button>
 
               {CATEGORIES.map((cat) => {
@@ -702,9 +868,10 @@ export default function App() {
                     onClick={() => {
                       setSelectedCategory(cat.id);
                       setShowAuraOnly(false);
+                      setShowOfflineVault(false);
                       if (activeNav === 'saved') setActiveNav('sections');
                     }}
-                    className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`shrink-0 md:shrink flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-2xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                       isActive
                         ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316]'
                         : 'bg-[#151823] border-white/[0.08] text-[#CBD2E0] hover:border-[#5EEAD4]/45 hover:text-white'
@@ -727,14 +894,34 @@ export default function App() {
         <div className="max-w-[1400px] mx-auto px-4 sm:px-8 pb-16">
           {activeNav === 'channels' && (
             <ChannelSpotlight
-              videos={VIDEOS.filter((v) => !disabledChannels.includes(v.channel))}
+              videos={allVideos.filter((v) => !disabledChannels.includes(v.channel))}
               selectedChannel={selectedChannel}
               onSelectChannel={(ch) => setSelectedChannel(ch)}
               onBackHome={handleGoHome}
             />
           )}
 
-          {isFilteredGridMode ? (
+          {showOfflineVault ? (
+            <section className="pt-4">
+              <OfflineVaultPanel
+                offlineReadyVideos={offlineReadyVideos}
+                savedOfflineVideos={savedOfflineVideos}
+                offlineSavedIds={offlineSavedIds}
+                offlineSizesById={offlineSizesById}
+                downloadingProgress={downloadingProgress}
+                savedIds={savedIds}
+                auraLikedIds={auraLikedIds}
+                offlineError={offlineError}
+                onDismissError={() => setOfflineError(null)}
+                onPlayVideo={handlePlayVideo}
+                onToggleSave={handleToggleSave}
+                onToggleAura={handleToggleAura}
+                onDownloadOffline={handleDownloadOffline}
+                onRemoveOffline={handleRemoveOffline}
+                onImportLocalVideo={handleImportLocalVideo}
+              />
+            </section>
+          ) : isFilteredGridMode ? (
             <section className="pt-4">
               <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                 <div>
@@ -776,7 +963,7 @@ export default function App() {
                       ? 'Tap the Aura heart button on any video to give it +10 Aura points!'
                       : activeNav === 'saved'
                       ? 'Tap the bookmark button on any video card to save favorites here.'
-                      : 'Try clearing your search or picking All Ages.'}
+                      : 'Try clearing your search or picking another topic.'}
                   </p>
                   <button
                     type="button"
@@ -794,9 +981,13 @@ export default function App() {
                       video={video}
                       isSaved={savedIds.includes(video.id)}
                       isAuraLiked={auraLikedIds.includes(video.id)}
+                      isOfflineSaved={offlineSavedIds.includes(video.id)}
+                      downloadProgress={downloadingProgress[video.id]}
                       onPlay={handlePlayVideo}
                       onToggleSave={handleToggleSave}
                       onToggleAura={handleToggleAura}
+                      onDownloadOffline={handleDownloadOffline}
+                      onRemoveOffline={handleRemoveOffline}
                     />
                   ))}
                 </div>
@@ -831,9 +1022,13 @@ export default function App() {
                           video={video}
                           isSaved={savedIds.includes(video.id)}
                           isAuraLiked={auraLikedIds.includes(video.id)}
+                          isOfflineSaved={offlineSavedIds.includes(video.id)}
+                          downloadProgress={downloadingProgress[video.id]}
                           onPlay={handlePlayVideo}
                           onToggleSave={handleToggleSave}
                           onToggleAura={handleToggleAura}
+                          onDownloadOffline={handleDownloadOffline}
+                          onRemoveOffline={handleRemoveOffline}
                         />
                       </div>
                     ))}
@@ -851,9 +1046,13 @@ export default function App() {
                     videos={shelfVideos}
                     savedIds={savedIds}
                     auraLikedIds={auraLikedIds}
+                    offlineSavedIds={offlineSavedIds}
+                    downloadingProgress={downloadingProgress}
                     onPlayVideo={handlePlayVideo}
                     onToggleSave={handleToggleSave}
                     onToggleAura={handleToggleAura}
+                    onDownloadOffline={handleDownloadOffline}
+                    onRemoveOffline={handleRemoveOffline}
                     onSelectCategory={(catId) => {
                       setSelectedCategory(catId);
                       browseRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -889,8 +1088,8 @@ export default function App() {
         </div>
       </main>
 
-      {/* Clean Quiet Footer */}
-      <footer className="border-t border-white/[0.07] bg-[#0B0D14] py-8">
+      {/* Clean Quiet Footer (extra bottom padding on mobile for fixed thumb tab bar) */}
+      <footer className="border-t border-white/[0.07] bg-[#0B0D14] pt-8 pb-22 md:pb-8">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8D95A5]">
           <div className="flex items-center gap-3">
             <span className="font-display font-bold text-sm bg-gradient-to-r from-[#5EEAD4] to-[#C4B5FD] bg-clip-text text-transparent">
@@ -931,18 +1130,21 @@ export default function App() {
         upNextVideos={upNextVideos}
         isSaved={playingVideo ? savedIds.includes(playingVideo.id) : false}
         isAuraLiked={playingVideo ? auraLikedIds.includes(playingVideo.id) : false}
+        isOfflineSaved={playingVideo ? offlineSavedIds.includes(playingVideo.id) : false}
+        downloadProgress={playingVideo ? downloadingProgress[playingVideo.id] : undefined}
+        isOnline={isOnline}
         onClose={() => setPlayingVideo(null)}
         onSelectVideo={handlePlayVideo}
         onToggleSave={handleToggleSave}
         onToggleAura={handleToggleAura}
+        onDownloadOffline={handleDownloadOffline}
+        onRemoveOffline={handleRemoveOffline}
       />
 
       {/* Parent Controls Modal */}
       <ParentControlsModal
         isOpen={isParentModalOpen}
         onClose={() => setIsParentModalOpen(false)}
-        ageFilter={ageFilter}
-        onChangeAgeFilter={setAgeFilter}
         timerRemainingSec={timerRemainingSec}
         onSetTimerMinutes={handleSetTimerMinutes}
         allChannels={allChannels}

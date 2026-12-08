@@ -2,19 +2,25 @@ import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  CheckCircle2,
   Compass,
+  Download,
   Flame,
+  HardDrive,
   Heart,
   Lightbulb,
+  Loader2,
   Moon,
   Play,
   Shuffle,
   SkipForward,
   Sparkles,
   Sun,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { CategoryId, getCategoryMeta, VideoItem } from '../data/videos';
+import { getOfflineBlobUrl } from '../utils/offlineStorage';
 import { VideoThumbnail } from './VideoThumbnail';
 
 interface CinemaPlayerModalProps {
@@ -22,10 +28,15 @@ interface CinemaPlayerModalProps {
   upNextVideos: VideoItem[];
   isSaved: boolean;
   isAuraLiked: boolean;
+  isOfflineSaved?: boolean;
+  downloadProgress?: number;
+  isOnline?: boolean;
   onClose: () => void;
   onSelectVideo: (video: VideoItem) => void;
   onToggleSave: (videoId: string) => void;
   onToggleAura: (videoId: string) => void;
+  onDownloadOffline?: (video: VideoItem) => void;
+  onRemoveOffline?: (videoId: string) => void;
 }
 
 type ReactionId = 'mind-blown' | 'super-fun' | 'so-calm' | 'want-more';
@@ -47,8 +58,21 @@ const CATEGORY_PROMPTS: Record<CategoryId, string> = {
   educational: 'Look around your room or backyard after watching—can you spot this science in real life?',
   space: 'Look up at the night sky later and imagine how far light travels from those stars!',
   'under-the-ocean': 'Spot how each ocean creature uses colors, fins, or senses to stay safe underwater.',
+  'whats-down-deep': 'Imagine exploring miles below the surface—what hidden glow or giant pressure would you face?',
+  animals: 'Notice your favorite animal superpower in this video and share it with a friend!',
+  nature: 'Look closely at how plants, rain, and wild creatures depend on one another in nature.',
   'growing-plants': 'Check a window plant or garden leaf today to see sunlight and water at work.',
   sustainability: 'Pick one small earth-friendly habit from this video to try this week.',
+  'cyber-safety': 'Remember to pause, think, keep private info safe, and ask a trusted grown-up online.',
+  music: 'Tap out the rhythm on your knees or hum the melody along with the instruments!',
+  titanic: 'Notice how engineers designed the ship and how explorers still study history underwater.',
+  history: 'Picture stepping back in time—what would daily life feel like in this ancient world?',
+  geography: 'Point toward where this place or landform sits on a map or globe of Earth!',
+  biology: 'Place a hand over your heart or take a deep breath—your body works like an amazing team!',
+  dinosaurs: 'Compare this dinosaur’s size and teeth with animals alive on Earth today!',
+  'chores-helping': 'Pick one fun helper job you can surprise someone with at home today!',
+  kindness: 'Spot one small way to share a smile or kind word with someone near you today.',
+  'short-movies': 'Watch the characters’ faces and music—notice how the story speaks without many words!',
   meditation: 'Drop your shoulders, take 3 slow belly breaths, and let your mind settle.',
   exercise: 'Clear a little space to jump, stretch, and move right along with the screen!',
 };
@@ -60,12 +84,19 @@ export function CinemaPlayerModal({
   upNextVideos,
   isSaved,
   isAuraLiked,
+  isOfflineSaved = false,
+  downloadProgress,
+  isOnline = true,
   onClose,
   onSelectVideo,
   onToggleSave,
   onToggleAura,
+  onDownloadOffline,
+  onRemoveOffline,
 }: CinemaPlayerModalProps) {
   const [lightsOff, setLightsOff] = useState(false);
+  const [offlineBlobUrl, setOfflineBlobUrl] = useState<string | null>(null);
+  const [preferOfflinePlayback, setPreferOfflinePlayback] = useState(true);
   const [reactionsMap, setReactionsMap] = useState<Record<string, ReactionId>>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_REACTIONS_KEY);
@@ -84,12 +115,48 @@ export function CinemaPlayerModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [video, onClose]);
 
+  useEffect(() => {
+    let activeUrl: string | null = null;
+    let cancelled = false;
+
+    if (!video || (!isOfflineSaved && !video.isLocalImport)) {
+      setOfflineBlobUrl(null);
+      return;
+    }
+
+    setPreferOfflinePlayback(true);
+    getOfflineBlobUrl(video.id)
+      .then((url) => {
+        if (cancelled) {
+          if (url) URL.revokeObjectURL(url);
+          return;
+        }
+        activeUrl = url;
+        setOfflineBlobUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setOfflineBlobUrl(null);
+      });
+
+    return () => {
+      cancelled = true;
+      if (activeUrl) {
+        URL.revokeObjectURL(activeUrl);
+      }
+    };
+  }, [video, isOfflineSaved]);
+
   if (!video) return null;
 
   const category = getCategoryMeta(video.category);
   const embedUrl = `https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3`;
   const currentReaction = reactionsMap[video.id] ?? null;
   const nextUp = upNextVideos[0] ?? null;
+  const isDownloading = typeof downloadProgress === 'number';
+  const canDownload = Boolean(video.offlineVideoUrl) && !video.isLocalImport;
+  const shouldUseOfflinePlayer = Boolean(
+    offlineBlobUrl && (preferOfflinePlayback || !isOnline || video.isLocalImport)
+  );
 
   const handleSetReaction = (reaction: ReactionId) => {
     const updated = { ...reactionsMap };
@@ -134,7 +201,7 @@ export function CinemaPlayerModal({
 
       <div className="relative w-full max-w-[1280px] bg-[#10131E] border border-[#C4B5FD]/25 rounded-[28px] overflow-hidden shadow-2xl my-auto">
         {/* Top Studio Control Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#131725]/95 border-b border-white/[0.08]">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-3.5 bg-[#131725]/95 border-b border-white/[0.08]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -156,12 +223,10 @@ export function CinemaPlayerModal({
               <span className="truncate text-white/85">{video.channel}</span>
               <span aria-hidden="true">·</span>
               <span className="whitespace-nowrap shrink-0 tabular-nums">{video.duration}</span>
-              <span aria-hidden="true">·</span>
-              <span className="whitespace-nowrap shrink-0">Ages {video.ageRange}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {nextUp && (
               <button
                 type="button"
@@ -171,6 +236,34 @@ export function CinemaPlayerModal({
                 <SkipForward className="w-3.5 h-3.5 text-[#5EEAD4]" aria-hidden="true" />
                 <span>Next Episode</span>
               </button>
+            )}
+
+            {canDownload && (onDownloadOffline || onRemoveOffline) && (
+              isDownloading ? (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#5EEAD4]/18 border border-[#5EEAD4]/40 text-xs font-semibold text-[#5EEAD4] tabular-nums">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  <span>Saving {downloadProgress}%</span>
+                </span>
+              ) : isOfflineSaved ? (
+                <button
+                  type="button"
+                  onClick={() => onRemoveOffline?.(video.id)}
+                  title="Saved locally — tap to remove offline copy"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#C4B5FD]/18 border border-[#C4B5FD]/45 text-xs font-semibold text-[#C4B5FD] hover:bg-rose-500/15 hover:border-rose-400/45 hover:text-rose-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Offline Ready</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onDownloadOffline?.(video)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1B2032] hover:bg-[#252B42] border border-white/10 hover:border-[#5EEAD4]/45 text-xs font-medium text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#5EEAD4]" aria-hidden="true" />
+                  <span>Download ({video.offlineSizeLabel ?? 'Offline'})</span>
+                </button>
+              )
             )}
 
             <button
@@ -240,15 +333,56 @@ export function CinemaPlayerModal({
                 boxShadow: lightsOff ? 'none' : `0 18px 50px -15px ${category.accentHex}33`,
               }}
             >
-              <iframe
-                key={video.youtubeId}
-                src={embedUrl}
-                title={video.title}
-                className="w-full h-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-              />
+              {shouldUseOfflinePlayer && offlineBlobUrl ? (
+                <video
+                  key={offlineBlobUrl}
+                  src={offlineBlobUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain bg-black"
+                />
+              ) : !isOnline && !video.isLocalImport ? (
+                <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-[#0D101B]">
+                  <WifiOff className="w-10 h-10 text-[#5EEAD4] mb-3" aria-hidden="true" />
+                  <h3 className="font-display text-lg font-bold text-white">
+                    Internet needed for this stream
+                  </h3>
+                  <p className="mt-2 text-xs sm:text-sm text-[#A3AAB8] max-w-md leading-relaxed">
+                    You&apos;re offline right now. Save videos ahead of time or pick an Offline video from your queue to watch inside AuraStream with no Wi-Fi!
+                  </p>
+                </div>
+              ) : (
+                <iframe
+                  key={video.youtubeId}
+                  src={embedUrl}
+                  title={video.title}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                />
+              )}
             </div>
+
+            {offlineBlobUrl && !video.isLocalImport && isOnline && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#161B2B] border border-[#5EEAD4]/25 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-[#5EEAD4] font-medium">
+                  <HardDrive className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {shouldUseOfflinePlayer
+                      ? 'Playing your locally saved offline copy (zero data used)'
+                      : 'Streaming online YouTube lesson'}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPreferOfflinePlayback((prev) => !prev)}
+                  className="font-semibold text-[#C4B5FD] hover:text-white underline cursor-pointer"
+                >
+                  {shouldUseOfflinePlayer ? 'Switch to Full YouTube Episode' : 'Switch to Offline Copy'}
+                </button>
+              </div>
+            )}
 
             {/* Title & Quick Vibe Reaction Strip */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -346,6 +480,7 @@ export function CinemaPlayerModal({
                         youtubeId={nextVid.youtubeId}
                         title={nextVid.title}
                         accentHex={nextCat.accentHex}
+                        customThumbnailUrl={nextVid.customThumbnailUrl}
                         className="group-hover:scale-105 transition-transform duration-200"
                       />
                       <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
