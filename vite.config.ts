@@ -87,7 +87,19 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'yt-thumbnails-cache',
                 expiration: {
-                  maxEntries: 300,
+                  maxEntries: 350,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {statuses: [0, 200]},
+              },
+            },
+            {
+              urlPattern: /^https:\/\/images-assets\.nasa\.gov\/.*\.(?:jpg|jpeg|png|webp)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'nasa-thumbnails-cache',
+                expiration: {
+                  maxEntries: 350,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {statuses: [0, 200]},

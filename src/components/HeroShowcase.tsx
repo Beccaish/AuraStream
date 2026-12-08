@@ -96,6 +96,7 @@ export function HeroShowcase({
                 youtubeId={prevVideo.youtubeId}
                 title={prevVideo.title}
                 accentHex={getCategoryMeta(prevVideo.category).accentHex}
+                customThumbnailUrl={prevVideo.customThumbnailUrl}
                 className="opacity-75 group-hover:opacity-95 group-hover:scale-[1.03] transition-all duration-300"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
@@ -120,6 +121,7 @@ export function HeroShowcase({
                   youtubeId={current.youtubeId}
                   title={current.title}
                   accentHex={currentCat.accentHex}
+                  customThumbnailUrl={current.customThumbnailUrl}
                   className="group-hover:scale-[1.02] transition-transform duration-300"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/40 to-black/15" />
@@ -169,6 +171,7 @@ export function HeroShowcase({
                 youtubeId={nextVideo.youtubeId}
                 title={nextVideo.title}
                 accentHex={getCategoryMeta(nextVideo.category).accentHex}
+                customThumbnailUrl={nextVideo.customThumbnailUrl}
                 className="opacity-75 group-hover:opacity-95 group-hover:scale-[1.03] transition-all duration-300"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
@@ -229,6 +232,7 @@ export function HeroShowcase({
                   youtubeId={vid.youtubeId}
                   title={vid.title}
                   accentHex={meta.accentHex}
+                  customThumbnailUrl={vid.customThumbnailUrl}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
                 <span className="absolute bottom-1.5 left-2 right-2 text-[11px] font-medium text-white truncate text-left">

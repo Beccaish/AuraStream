@@ -1,3 +1,5 @@
+import { OFFLINE_CATALOG_VIDEOS } from './offlineCatalogExpansion';
+
 export type CategoryId =
   | 'dr-binocs'
   | 'educational'
@@ -2999,6 +3001,7 @@ export const VIDEOS: VideoItem[] = [
     offlineVideoUrl: 'https://images-assets.nasa.gov/video/Olympics%20on%20the%20International%20Space%20Station/Olympics%20on%20the%20International%20Space%20Station~small.mp4',
     offlineSizeLabel: '24.6 MB',
   },
+  ...OFFLINE_CATALOG_VIDEOS,
 ];
 
 export function getThumbnailUrl(youtubeId: string): string {

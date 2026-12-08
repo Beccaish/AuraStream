@@ -149,13 +149,17 @@ export function CinemaPlayerModal({
   if (!video) return null;
 
   const category = getCategoryMeta(video.category);
-  const embedUrl = `https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3`;
+  const hasYoutube = Boolean(video.youtubeId && video.youtubeId.trim() !== '');
+  const hasDirectStream = Boolean(video.offlineVideoUrl && video.offlineVideoUrl !== 'local-indexeddb');
+  const embedUrl = hasYoutube
+    ? `https://www.youtube-nocookie.com/embed/${video.youtubeId}?autoplay=1&rel=0&modestbranding=1&iv_load_policy=3`
+    : '';
   const currentReaction = reactionsMap[video.id] ?? null;
   const nextUp = upNextVideos[0] ?? null;
   const isDownloading = typeof downloadProgress === 'number';
   const canDownload = Boolean(video.offlineVideoUrl) && !video.isLocalImport;
   const shouldUseOfflinePlayer = Boolean(
-    offlineBlobUrl && (preferOfflinePlayback || !isOnline || video.isLocalImport)
+    offlineBlobUrl && (preferOfflinePlayback || !isOnline || video.isLocalImport || !hasYoutube)
   );
 
   const handleSetReaction = (reaction: ReactionId) => {
@@ -352,6 +356,15 @@ export function CinemaPlayerModal({
                     You&apos;re offline right now. Save videos ahead of time or pick an Offline video from your queue to watch inside AuraStream with no Wi-Fi!
                   </p>
                 </div>
+              ) : !hasYoutube && hasDirectStream ? (
+                <video
+                  key={video.offlineVideoUrl}
+                  src={video.offlineVideoUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain bg-black"
+                />
               ) : (
                 <iframe
                   key={video.youtubeId}
@@ -374,13 +387,15 @@ export function CinemaPlayerModal({
                       : 'Streaming online YouTube lesson'}
                   </span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setPreferOfflinePlayback((prev) => !prev)}
-                  className="font-semibold text-[#C4B5FD] hover:text-white underline cursor-pointer"
-                >
-                  {shouldUseOfflinePlayer ? 'Switch to Full YouTube Episode' : 'Switch to Offline Copy'}
-                </button>
+                {hasYoutube && (
+                  <button
+                    type="button"
+                    onClick={() => setPreferOfflinePlayback((prev) => !prev)}
+                    className="font-semibold text-[#C4B5FD] hover:text-white underline cursor-pointer"
+                  >
+                    {shouldUseOfflinePlayer ? 'Switch to Full YouTube Episode' : 'Switch to Offline Copy'}
+                  </button>
+                )}
               </div>
             )}
 

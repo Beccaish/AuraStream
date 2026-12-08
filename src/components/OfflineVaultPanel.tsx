@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { FolderPlus, HardDrive, Loader2, Sparkles, WifiOff } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ChevronDown, FolderPlus, HardDrive, Loader2, Sparkles, WifiOff } from 'lucide-react';
 import { CATEGORIES, CategoryId, VideoItem } from '../data/videos';
 import { formatBytes } from '../utils/offlineStorage';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -44,11 +44,20 @@ export function OfflineVaultPanel({
   const [importTitle, setImportTitle] = useState('');
   const [importCategory, setImportCategory] = useState<CategoryId>('short-movies');
   const [isImporting, setIsImporting] = useState(false);
+  const [filterCat, setFilterCat] = useState<CategoryId | 'all'>('all');
+  const [visibleLimit, setVisibleLimit] = useState(24);
 
   const totalStoredBytes = Object.values(offlineSizesById).reduce((sum, b) => sum + b, 0);
-  const downloadableCatalogOnly = offlineReadyVideos.filter(
-    (v) => !v.isLocalImport && !offlineSavedIds.includes(v.id)
-  );
+  const downloadableCatalogOnly = useMemo(() => {
+    return offlineReadyVideos.filter(
+      (v) =>
+        !v.isLocalImport &&
+        !offlineSavedIds.includes(v.id) &&
+        (filterCat === 'all' || v.category === filterCat)
+    );
+  }, [offlineReadyVideos, offlineSavedIds, filterCat]);
+
+  const visibleDownloadable = downloadableCatalogOnly.slice(0, visibleLimit);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -79,7 +88,7 @@ export function OfflineVaultPanel({
               Offline &amp; Local Videos
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-[#A3AAB8] max-w-2xl">
-              Download featured science, nature, space, and animated films to your device, or add your own MP4/WebM videos to watch inside AuraStream without Wi-Fi.
+              Download curated videos from every topic to your device, or add your own MP4/WebM videos to watch inside AuraStream without Wi-Fi.
             </p>
           </div>
 
@@ -217,34 +226,84 @@ export function OfflineVaultPanel({
         )}
       </section>
 
-      {/* Downloadable Catalog Videos */}
-      {downloadableCatalogOnly.length > 0 && (
-        <section>
-          <div className="flex items-center gap-2 mb-4">
+      {/* Downloadable Catalog Videos with Topic Filter */}
+      <section>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#C4B5FD]" aria-hidden="true" />
             <h3 className="font-display text-xl font-bold text-white">
               Ready to Download for Offline ({downloadableCatalogOnly.length})
             </h3>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {downloadableCatalogOnly.map((video) => (
-              <VideoCard
-                key={`dl-${video.id}`}
-                video={video}
-                isSaved={savedIds.includes(video.id)}
-                isAuraLiked={auraLikedIds.includes(video.id)}
-                isOfflineSaved={offlineSavedIds.includes(video.id)}
-                downloadProgress={downloadingProgress[video.id]}
-                onPlay={onPlayVideo}
-                onToggleSave={onToggleSave}
-                onToggleAura={onToggleAura}
-                onDownloadOffline={onDownloadOffline}
-                onRemoveOffline={onRemoveOffline}
-              />
-            ))}
+        </div>
+
+        <div className="flex overflow-x-auto no-scrollbar gap-2 pb-3 mb-3">
+          <button
+            type="button"
+            onClick={() => {
+              setFilterCat('all');
+              setVisibleLimit(24);
+            }}
+            className={`px-3.5 py-2 min-h-[38px] rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              filterCat === 'all'
+                ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316]'
+                : 'bg-[#151823] border-white/[0.08] text-[#CBD2E0] hover:border-[#C4B5FD]/40'
+            }`}
+          >
+            All Topics
+          </button>
+          {CATEGORIES.map((cat) => (
+            <button
+              key={`off-cat-${cat.id}`}
+              type="button"
+              onClick={() => {
+                setFilterCat(cat.id);
+                setVisibleLimit(24);
+              }}
+              className={`px-3.5 py-2 min-h-[38px] rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                filterCat === cat.id
+                  ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316]'
+                  : 'bg-[#151823] border-white/[0.08] text-[#CBD2E0] hover:border-[#5EEAD4]/40'
+              }`}
+            >
+              {cat.shortLabel}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {visibleDownloadable.map((video) => (
+            <VideoCard
+              key={`dl-${video.id}`}
+              video={video}
+              isSaved={savedIds.includes(video.id)}
+              isAuraLiked={auraLikedIds.includes(video.id)}
+              isOfflineSaved={offlineSavedIds.includes(video.id)}
+              downloadProgress={downloadingProgress[video.id]}
+              onPlay={onPlayVideo}
+              onToggleSave={onToggleSave}
+              onToggleAura={onToggleAura}
+              onDownloadOffline={onDownloadOffline}
+              onRemoveOffline={onRemoveOffline}
+            />
+          ))}
+        </div>
+
+        {downloadableCatalogOnly.length > visibleLimit && (
+          <div className="mt-6 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setVisibleLimit((prev) => prev + 24)}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-[#151823] hover:bg-[#1E2334] border border-[#C4B5FD]/30 text-xs font-semibold text-[#C4B5FD] hover:text-white transition-colors cursor-pointer"
+            >
+              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+              <span>
+                Show More ({downloadableCatalogOnly.length - visibleLimit} remaining)
+              </span>
+            </button>
           </div>
-        </section>
-      )}
+        )}
+      </section>
     </div>
   );
 }
