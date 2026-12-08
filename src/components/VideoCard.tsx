@@ -1,15 +1,24 @@
-import { Bookmark, Play } from 'lucide-react';
+import { Bookmark, Heart, Play } from 'lucide-react';
 import { getCategoryMeta, VideoItem } from '../data/videos';
 import { VideoThumbnail } from './VideoThumbnail';
 
 interface VideoCardProps {
   video: VideoItem;
   isSaved: boolean;
+  isAuraLiked: boolean;
   onPlay: (video: VideoItem) => void;
   onToggleSave: (videoId: string) => void;
+  onToggleAura: (videoId: string) => void;
 }
 
-export function VideoCard({ video, isSaved, onPlay, onToggleSave }: VideoCardProps) {
+export function VideoCard({
+  video,
+  isSaved,
+  isAuraLiked,
+  onPlay,
+  onToggleSave,
+  onToggleAura,
+}: VideoCardProps) {
   const category = getCategoryMeta(video.category);
 
   return (
@@ -42,7 +51,7 @@ export function VideoCard({ video, isSaved, onPlay, onToggleSave }: VideoCardPro
           </span>
         </button>
 
-        {/* Save button */}
+        {/* Save bookmark button */}
         <button
           type="button"
           onClick={(e) => {
@@ -77,10 +86,30 @@ export function VideoCard({ video, isSaved, onPlay, onToggleSave }: VideoCardPro
           </p>
         </div>
 
-        <div className="pt-2 border-t border-white/[0.06] flex items-center gap-2 text-xs text-[#8D95A5] truncate">
-          <span className="text-[#CBD2E0] font-medium truncate">{video.channel}</span>
-          <span aria-hidden="true">·</span>
-          <span className="whitespace-nowrap shrink-0">Ages {video.ageRange}</span>
+        <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs text-[#8D95A5]">
+          <div className="flex items-center gap-1.5 min-w-0 truncate">
+            <span className="text-[#CBD2E0] font-medium truncate">{video.channel}</span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap shrink-0">Ages {video.ageRange}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onToggleAura(video.id)}
+            aria-label={
+              isAuraLiked
+                ? `Remove Aura Points from ${video.title}`
+                : `Give 10 Aura Points to ${video.title}`
+            }
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+              isAuraLiked
+                ? 'bg-[#5EEAD4]/18 border-[#5EEAD4]/55 text-[#5EEAD4]'
+                : 'bg-[#191E2D] border-white/[0.08] text-[#9CA3B4] hover:border-[#5EEAD4]/40 hover:text-[#5EEAD4]'
+            }`}
+          >
+            <Heart className={`w-3 h-3 ${isAuraLiked ? 'fill-current' : ''}`} aria-hidden="true" />
+            <span>{isAuraLiked ? '+10 Aura' : 'Aura'}</span>
+          </button>
         </div>
       </div>
     </article>

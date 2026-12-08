@@ -11,6 +11,7 @@ import {
   Clock,
   Cpu,
   GraduationCap,
+  Heart,
   Leaf,
   Moon,
   Palette,
@@ -48,6 +49,7 @@ import { VideoShelf } from './components/VideoShelf';
 const STORAGE_SAVED_KEY = 'aurastream_saved_ids_v1';
 const STORAGE_HISTORY_KEY = 'aurastream_history_ids_v1';
 const STORAGE_INTERESTS_KEY = 'aurastream_interests_v1';
+const STORAGE_AURA_KEY = 'aurastream_aura_liked_v1';
 
 const CATEGORY_ICONS: Record<CategoryId, typeof Atom> = {
   'dr-binocs': Atom,
@@ -106,9 +108,21 @@ export default function App() {
     }
   });
 
+  const [auraLikedIds, setAuraLikedIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_AURA_KEY);
+      return raw ? (JSON.parse(raw) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [showAuraOnly, setShowAuraOnly] = useState(false);
+
   const [disabledChannels, setDisabledChannels] = useState<string[]>([]);
   const [timerRemainingSec, setTimerRemainingSec] = useState<number | null>(null);
   const [isScreenBreakActive, setIsScreenBreakActive] = useState(false);
+
+  const totalAuraPoints = auraLikedIds.length * 10;
 
   const browseRef = useRef<HTMLDivElement>(null);
 
@@ -137,6 +151,14 @@ export default function App() {
   }, [selectedInterests]);
 
   useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_AURA_KEY, JSON.stringify(auraLikedIds));
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [auraLikedIds]);
+
+  useEffect(() => {
     if (timerRemainingSec === null) return;
     if (timerRemainingSec <= 0) {
       setPlayingVideo(null);
@@ -160,6 +182,7 @@ export default function App() {
       if (ageFilter !== 'all' && video.ageRange !== ageFilter) return false;
       if (selectedChannel && video.channel !== selectedChannel) return false;
       if (activeNav === 'saved' && !savedIds.includes(video.id)) return false;
+      if (showAuraOnly && !auraLikedIds.includes(video.id)) return false;
       if (selectedCategory !== 'all' && video.category !== selectedCategory) return false;
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase();
@@ -173,7 +196,7 @@ export default function App() {
       }
       return true;
     });
-  }, [disabledChannels, ageFilter, selectedChannel, activeNav, savedIds, selectedCategory, searchQuery]);
+  }, [disabledChannels, ageFilter, selectedChannel, activeNav, savedIds, showAuraOnly, auraLikedIds, selectedCategory, searchQuery]);
 
   // Taste & Mood Recommendation Engine
   const { personalizedPicks, recommendationReason, orderedCategories } = useMemo(() => {
@@ -191,6 +214,10 @@ export default function App() {
       .filter((c): c is CategoryId => Boolean(c));
 
     const savedCats = savedIds
+      .map((id) => VIDEOS.find((v) => v.id === id)?.category)
+      .filter((c): c is CategoryId => Boolean(c));
+
+    const auraCats = auraLikedIds
       .map((id) => VIDEOS.find((v) => v.id === id)?.category)
       .filter((c): c is CategoryId => Boolean(c));
 
@@ -215,6 +242,9 @@ export default function App() {
     });
     interestCats.forEach((c) => {
       categoryScores[c] += 3;
+    });
+    auraCats.forEach((c) => {
+      categoryScores[c] += 4;
     });
     savedCats.forEach((c) => {
       categoryScores[c] += 2;
@@ -262,9 +292,11 @@ export default function App() {
     if (selectedMood !== 'all') {
       const moodLabel = MOOD_OPTIONS.find((m) => m.id === selectedMood)?.label ?? '';
       reason = `Tuned to your ${moodLabel} mood`;
-    } else if (savedIds.length > 0 || historyIds.length > 0) {
+    } else if (auraLikedIds.length > 0 || savedIds.length > 0 || historyIds.length > 0) {
       const topCat = sortedCategories[0];
-      reason = `Inspired by your interest in ${topCat.shortLabel} and your sparks`;
+      reason = auraLikedIds.length > 0
+        ? `Boosted by your ${totalAuraPoints} Aura points and love for ${topCat.shortLabel}`
+        : `Inspired by your interest in ${topCat.shortLabel} and your sparks`;
     }
 
     return {
@@ -272,7 +304,7 @@ export default function App() {
       recommendationReason: reason,
       orderedCategories: sortedCategories,
     };
-  }, [selectedMood, selectedInterests, historyIds, savedIds, disabledChannels, ageFilter]);
+  }, [selectedMood, selectedInterests, historyIds, savedIds, auraLikedIds, totalAuraPoints, disabledChannels, ageFilter]);
 
   const featuredVideos = useMemo(() => {
     if (selectedMood !== 'all') {
@@ -358,6 +390,12 @@ export default function App() {
     );
   };
 
+  const handleToggleAura = (videoId: string) => {
+    setAuraLikedIds((prev) =>
+      prev.includes(videoId) ? prev.filter((id) => id !== videoId) : [videoId, ...prev]
+    );
+  };
+
   const handleToggleInterest = (interestId: string) => {
     setSelectedInterests((prev) =>
       prev.includes(interestId) ? prev.filter((id) => id !== interestId) : [...prev, interestId]
@@ -366,6 +404,7 @@ export default function App() {
 
   const handleGoHome = () => {
     setActiveNav('home');
+    setShowAuraOnly(false);
     setSelectedCategory('all');
     setSelectedChannel(null);
     setSearchQuery('');
@@ -374,6 +413,7 @@ export default function App() {
 
   const handleNavigate = (target: 'home' | 'channels' | 'sections' | 'saved') => {
     setActiveNav(target);
+    setShowAuraOnly(false);
     if (target === 'home') {
       handleGoHome();
       return;
@@ -414,6 +454,7 @@ export default function App() {
     setSelectedChannel(null);
     setSearchQuery('');
     setSelectedMood('all');
+    setShowAuraOnly(false);
     setTimerRemainingSec(null);
     setIsScreenBreakActive(false);
     setActiveNav('home');
@@ -423,10 +464,13 @@ export default function App() {
     selectedCategory !== 'all' ||
     searchQuery.trim() !== '' ||
     selectedChannel !== null ||
-    activeNav === 'saved';
+    activeNav === 'saved' ||
+    showAuraOnly;
 
   const currentViewTitle =
-    activeNav === 'saved'
+    showAuraOnly
+      ? `Aura Liked Videos (${totalAuraPoints} Aura)`
+      : activeNav === 'saved'
       ? 'My Saved List'
       : selectedChannel
       ? selectedChannel
@@ -471,6 +515,15 @@ export default function App() {
               onPlayMoodMix={handlePlayMoodMix}
               selectedInterests={selectedInterests}
               onToggleInterest={handleToggleInterest}
+              totalAuraPoints={totalAuraPoints}
+              auraLikedCount={auraLikedIds.length}
+              onOpenAuraLiked={() => {
+                setShowAuraOnly(true);
+                setActiveNav('home');
+                setSelectedCategory('all');
+                setSelectedChannel(null);
+                browseRef.current?.scrollIntoView({ behavior: 'smooth' });
+              }}
             />
           </>
         )}
@@ -570,15 +623,37 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => setActiveNav(activeNav === 'saved' ? 'home' : 'saved')}
+                onClick={() => {
+                  setShowAuraOnly(false);
+                  setActiveNav(activeNav === 'saved' ? 'home' : 'saved');
+                }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeNav === 'saved'
+                  activeNav === 'saved' && !showAuraOnly
                     ? 'bg-[#C4B5FD] text-[#0B1316] font-semibold'
                     : 'bg-[#151823] text-[#C4B5FD] hover:text-white border border-[#C4B5FD]/30'
                 }`}
               >
                 <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Saved ({savedIds.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveNav('home');
+                  setShowAuraOnly((prev) => !prev);
+                }}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  showAuraOnly
+                    ? 'bg-[#5EEAD4] text-[#0B1316] font-semibold'
+                    : 'bg-[#151823] text-[#5EEAD4] hover:text-white border border-[#5EEAD4]/30'
+                }`}
+              >
+                <Heart
+                  className={`w-3.5 h-3.5 ${showAuraOnly ? 'fill-[#0B1316]' : 'fill-[#5EEAD4]/30'}`}
+                  aria-hidden="true"
+                />
+                <span>Aura ({totalAuraPoints})</span>
               </button>
             </div>
           </div>
@@ -605,10 +680,11 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setSelectedCategory('all');
+                  setShowAuraOnly(false);
                   if (activeNav === 'saved') setActiveNav('sections');
                 }}
                 className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
-                  selectedCategory === 'all' && activeNav !== 'saved'
+                  selectedCategory === 'all' && activeNav !== 'saved' && !showAuraOnly
                     ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316]'
                     : 'bg-[#151823] border-white/[0.08] text-[#CBD2E0] hover:border-[#C4B5FD]/40 hover:text-white'
                 }`}
@@ -625,6 +701,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setSelectedCategory(cat.id);
+                      setShowAuraOnly(false);
                       if (activeNav === 'saved') setActiveNav('sections');
                     }}
                     className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
@@ -682,14 +759,22 @@ export default function App() {
 
               {visibleVideos.length === 0 ? (
                 <div className="py-16 px-6 rounded-3xl bg-[#151823] border border-white/[0.08] text-center max-w-xl mx-auto">
-                  <Bookmark className="w-8 h-8 text-[#C4B5FD] mx-auto mb-3" aria-hidden="true" />
+                  {showAuraOnly ? (
+                    <Heart className="w-8 h-8 text-[#5EEAD4] mx-auto mb-3" aria-hidden="true" />
+                  ) : (
+                    <Bookmark className="w-8 h-8 text-[#C4B5FD] mx-auto mb-3" aria-hidden="true" />
+                  )}
                   <h3 className="font-display text-lg font-semibold text-white">
-                    {activeNav === 'saved'
+                    {showAuraOnly
+                      ? 'No Aura-liked videos yet'
+                      : activeNav === 'saved'
                       ? 'Your Saved List is empty'
                       : 'No matching videos found'}
                   </h3>
                   <p className="mt-2 text-sm text-[#9CA3B4]">
-                    {activeNav === 'saved'
+                    {showAuraOnly
+                      ? 'Tap the Aura heart button on any video to give it +10 Aura points!'
+                      : activeNav === 'saved'
                       ? 'Tap the bookmark button on any video card to save favorites here.'
                       : 'Try clearing your search or picking All Ages.'}
                   </p>
@@ -708,8 +793,10 @@ export default function App() {
                       key={video.id}
                       video={video}
                       isSaved={savedIds.includes(video.id)}
+                      isAuraLiked={auraLikedIds.includes(video.id)}
                       onPlay={handlePlayVideo}
                       onToggleSave={handleToggleSave}
+                      onToggleAura={handleToggleAura}
                     />
                   ))}
                 </div>
@@ -722,8 +809,10 @@ export default function App() {
                 videos={personalizedPicks}
                 reasonLabel={recommendationReason}
                 savedIds={savedIds}
+                auraLikedIds={auraLikedIds}
                 onPlayVideo={handlePlayVideo}
                 onToggleSave={handleToggleSave}
+                onToggleAura={handleToggleAura}
               />
 
               {/* Recently Watched Shelf */}
@@ -741,8 +830,10 @@ export default function App() {
                         <VideoCard
                           video={video}
                           isSaved={savedIds.includes(video.id)}
+                          isAuraLiked={auraLikedIds.includes(video.id)}
                           onPlay={handlePlayVideo}
                           onToggleSave={handleToggleSave}
+                          onToggleAura={handleToggleAura}
                         />
                       </div>
                     ))}
@@ -759,8 +850,10 @@ export default function App() {
                     category={category}
                     videos={shelfVideos}
                     savedIds={savedIds}
+                    auraLikedIds={auraLikedIds}
                     onPlayVideo={handlePlayVideo}
                     onToggleSave={handleToggleSave}
+                    onToggleAura={handleToggleAura}
                     onSelectCategory={(catId) => {
                       setSelectedCategory(catId);
                       browseRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -837,9 +930,11 @@ export default function App() {
         video={playingVideo}
         upNextVideos={upNextVideos}
         isSaved={playingVideo ? savedIds.includes(playingVideo.id) : false}
+        isAuraLiked={playingVideo ? auraLikedIds.includes(playingVideo.id) : false}
         onClose={() => setPlayingVideo(null)}
         onSelectVideo={handlePlayVideo}
         onToggleSave={handleToggleSave}
+        onToggleAura={handleToggleAura}
       />
 
       {/* Parent Controls Modal */}

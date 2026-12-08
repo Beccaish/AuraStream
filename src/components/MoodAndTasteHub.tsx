@@ -1,4 +1,4 @@
-import { Compass, Flame, Moon, Palette, Play, Sparkles, Trees } from 'lucide-react';
+import { Compass, Flame, Heart, Moon, Palette, Play, Sparkles, Trees } from 'lucide-react';
 import { CategoryId } from '../data/videos';
 
 export type MoodId = 'all' | 'curious' | 'creative' | 'energetic' | 'cozy' | 'nature';
@@ -81,6 +81,9 @@ interface MoodAndTasteHubProps {
   onPlayMoodMix: (mood: MoodId) => void;
   selectedInterests: string[];
   onToggleInterest: (interestId: string) => void;
+  totalAuraPoints: number;
+  auraLikedCount: number;
+  onOpenAuraLiked: () => void;
 }
 
 export function MoodAndTasteHub({
@@ -89,6 +92,9 @@ export function MoodAndTasteHub({
   onPlayMoodMix,
   selectedInterests,
   onToggleInterest,
+  totalAuraPoints,
+  auraLikedCount,
+  onOpenAuraLiked,
 }: MoodAndTasteHubProps) {
   return (
     <section
@@ -107,7 +113,18 @@ export function MoodAndTasteHub({
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenAuraLiked}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#1B2032] hover:bg-[#252B42] border border-[#5EEAD4]/35 text-xs font-semibold text-[#5EEAD4] transition-colors cursor-pointer whitespace-nowrap tabular-nums"
+            >
+              <Heart className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+              <span>
+                {totalAuraPoints} Aura ({auraLikedCount} liked)
+              </span>
+            </button>
+
             {selectedMood !== 'all' && (
               <button
                 type="button"

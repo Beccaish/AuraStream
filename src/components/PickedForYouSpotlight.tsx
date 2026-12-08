@@ -1,4 +1,4 @@
-import { Bookmark, Clock, Play, Sparkles } from 'lucide-react';
+import { Bookmark, Clock, Heart, Play, Sparkles } from 'lucide-react';
 import { getCategoryMeta, VideoItem } from '../data/videos';
 import { VideoThumbnail } from './VideoThumbnail';
 
@@ -6,16 +6,20 @@ interface PickedForYouSpotlightProps {
   videos: VideoItem[];
   reasonLabel: string;
   savedIds: string[];
+  auraLikedIds: string[];
   onPlayVideo: (video: VideoItem) => void;
   onToggleSave: (videoId: string) => void;
+  onToggleAura: (videoId: string) => void;
 }
 
 export function PickedForYouSpotlight({
   videos,
   reasonLabel,
   savedIds,
+  auraLikedIds,
   onPlayVideo,
   onToggleSave,
+  onToggleAura,
 }: PickedForYouSpotlightProps) {
   if (videos.length === 0) return null;
 
@@ -23,6 +27,7 @@ export function PickedForYouSpotlight({
   const sidePicks = videos.slice(1, 4);
   const leadCategory = getCategoryMeta(lead.category);
   const isLeadSaved = savedIds.includes(lead.id);
+  const isLeadAuraLiked = auraLikedIds.includes(lead.id);
 
   return (
     <section className="py-6" aria-labelledby="picked-for-you-heading">
@@ -82,7 +87,7 @@ export function PickedForYouSpotlight({
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => onPlayVideo(lead)}
@@ -94,8 +99,24 @@ export function PickedForYouSpotlight({
 
               <button
                 type="button"
+                onClick={() => onToggleAura(lead.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                  isLeadAuraLiked
+                    ? 'bg-[#5EEAD4]/20 border-[#5EEAD4] text-[#5EEAD4]'
+                    : 'bg-[#1B1F2E] border-white/10 text-white hover:border-[#5EEAD4]/40 hover:text-[#5EEAD4]'
+                }`}
+              >
+                <Heart
+                  className={`w-3.5 h-3.5 ${isLeadAuraLiked ? 'fill-current' : ''}`}
+                  aria-hidden="true"
+                />
+                <span>{isLeadAuraLiked ? '+10 Aura' : 'Aura'}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onToggleSave(lead.id)}
-                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                   isLeadSaved
                     ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316]'
                     : 'bg-[#1B1F2E] border-white/10 text-white hover:border-[#C4B5FD]/40'
@@ -121,6 +142,7 @@ export function PickedForYouSpotlight({
           {sidePicks.map((vid) => {
             const cat = getCategoryMeta(vid.category);
             const isSaved = savedIds.includes(vid.id);
+            const isAuraLiked = auraLikedIds.includes(vid.id);
             return (
               <div
                 key={vid.id}
@@ -160,18 +182,32 @@ export function PickedForYouSpotlight({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onToggleSave(vid.id)}
-                  aria-label={isSaved ? 'Remove from My List' : 'Save to My List'}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center border shrink-0 transition-colors cursor-pointer ${
-                    isSaved
-                      ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316]'
-                      : 'bg-[#1A1E2D] border-white/10 text-white/75 hover:text-white'
-                  }`}
-                >
-                  <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} aria-hidden="true" />
-                </button>
+                <div className="flex flex-col gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onToggleAura(vid.id)}
+                    aria-label={isAuraLiked ? 'Remove Aura Points' : 'Give 10 Aura Points'}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
+                      isAuraLiked
+                        ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316]'
+                        : 'bg-[#1A1E2D] border-white/10 text-white/75 hover:text-[#5EEAD4]'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${isAuraLiked ? 'fill-current' : ''}`} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleSave(vid.id)}
+                    aria-label={isSaved ? 'Remove from My List' : 'Save to My List'}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer ${
+                      isSaved
+                        ? 'bg-[#C4B5FD] border-[#C4B5FD] text-[#0B1316]'
+                        : 'bg-[#1A1E2D] border-white/10 text-white/75 hover:text-white'
+                    }`}
+                  >
+                    <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             );
           })}

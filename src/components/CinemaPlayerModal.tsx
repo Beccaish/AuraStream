@@ -21,9 +21,11 @@ interface CinemaPlayerModalProps {
   video: VideoItem | null;
   upNextVideos: VideoItem[];
   isSaved: boolean;
+  isAuraLiked: boolean;
   onClose: () => void;
   onSelectVideo: (video: VideoItem) => void;
   onToggleSave: (videoId: string) => void;
+  onToggleAura: (videoId: string) => void;
 }
 
 type ReactionId = 'mind-blown' | 'super-fun' | 'so-calm' | 'want-more';
@@ -57,9 +59,11 @@ export function CinemaPlayerModal({
   video,
   upNextVideos,
   isSaved,
+  isAuraLiked,
   onClose,
   onSelectVideo,
   onToggleSave,
+  onToggleAura,
 }: CinemaPlayerModalProps) {
   const [lightsOff, setLightsOff] = useState(false);
   const [reactionsMap, setReactionsMap] = useState<Record<string, ReactionId>>(() => {
@@ -185,6 +189,19 @@ export function CinemaPlayerModal({
                   <span>Cinema Dim</span>
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onToggleAura(video.id)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+                isAuraLiked
+                  ? 'bg-[#5EEAD4] border-[#5EEAD4] text-[#0B1316]'
+                  : 'bg-[#1B2032] border-white/10 text-white hover:border-[#5EEAD4]/50 hover:text-[#5EEAD4]'
+              }`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${isAuraLiked ? 'fill-current' : ''}`} aria-hidden="true" />
+              <span>{isAuraLiked ? '+10 Aura Given' : 'Give +10 Aura'}</span>
             </button>
 
             <button

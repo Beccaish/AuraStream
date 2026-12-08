@@ -7,8 +7,10 @@ interface VideoShelfProps {
   category: CategoryMeta;
   videos: VideoItem[];
   savedIds: string[];
+  auraLikedIds: string[];
   onPlayVideo: (video: VideoItem) => void;
   onToggleSave: (videoId: string) => void;
+  onToggleAura: (videoId: string) => void;
   onSelectCategory: (categoryId: CategoryMeta['id']) => void;
 }
 
@@ -16,8 +18,10 @@ export function VideoShelf({
   category,
   videos,
   savedIds,
+  auraLikedIds,
   onPlayVideo,
   onToggleSave,
+  onToggleAura,
   onSelectCategory,
 }: VideoShelfProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -91,8 +95,10 @@ export function VideoShelf({
             <VideoCard
               video={video}
               isSaved={savedIds.includes(video.id)}
+              isAuraLiked={auraLikedIds.includes(video.id)}
               onPlay={onPlayVideo}
               onToggleSave={onToggleSave}
+              onToggleAura={onToggleAura}
             />
           </div>
         ))}
